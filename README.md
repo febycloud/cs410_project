@@ -1,123 +1,206 @@
-# CVE → CWE 项目
+# Finding CWE Categories from CVE Reports
 
-输入一段漏洞描述，检索出最相关的 CWE 类别并排序。当前统一比较 TF-IDF、BM25 和 MiniLM（all-MiniLM-L6-v2）；Hybrid 可作为后续扩展。
+UIUC CS410 · Fall 2026 · Target completion: **December 1, 2026**
 
-## 已完成内容
+A retrieval tool for students, developers, and security researchers exploring how vulnerability reports relate to Common Weakness Enumeration (CWE) categories. Enter a locally available CVE ID or a natural-language vulnerability description to receive ranked CWE IDs, names, positions, and relevance scores.
 
-- 已在 Debian VM 上配置 Python 3.13.5
-- 已创建 Python 虚拟环境 `.venv`
-- 已安装项目需要的主要 Python libraries
-- 已建立共享数据目录 `/home/data/`
-- 已下载并保存 NVD 2023–2025 CVE 数据
-- 已下载并保存 MITRE CWE 数据
-- 已完成 CWE 数据清洗
-- 已完成 CVE 数据清洗
-- 已完成 Step 2：CVE-CWE 匹配、CWE 分布统计、生成 Top 25 / Top 50 数据集，验证通过
-- 已完成 leakage-controlled grouped train/test split
-- 已实现 TF-IDF、BM25、MiniLM Top-50 retrieval、统一评估和 FastAPI 接口
+## Features and architecture
 
-## 数据目录
+- CVE ID lookup from the processed local NVD dataset; no external NVD API calls.
+- Natural-language search using TF-IDF with cosine similarity, BM25, or pretrained `sentence-transformers/all-MiniLM-L6-v2`.
+- All models search the same Top 50 CWE definitions using their `search_text`. No MiniLM fine-tuning has been performed.
+- React + TypeScript WebApp with model selection, Top 1/3/5 results, resolved descriptions, loading states, and readable errors.
+- Model scores are raw relevance scores, not probabilities, and are not directly comparable between models.
 
-原始数据不修改，所有处理结果都放在 `processed/` 和 `results/`。数据不提交到 Git。
+```text
+React + TypeScript (Vite)
+  → POST /search (via /api development proxy)
+  → FastAPI: resolve local CVE ID or use submitted description
+  → TF-IDF / BM25 / MiniLM
+  → Top-50 CWE corpus → ranked JSON results
+```
+
+The frontend does not resolve CVEs or implement retrieval. FastAPI owns that behavior.
+
+## Repository structure
+
+```text
+frontend/
+  src/components/       SearchForm, ModelSelector, ResultsList, ResultCard
+  src/services/api.ts   HTTP client and runtime response validation
+  src/types/retrieval.ts
+  src/App.tsx, App.css, index.css, main.tsx
+  .env.example, index.html, package.json, tsconfig.json, vite.config.ts
+  README.md
+src/
+  api/main.py           FastAPI entry point and local CVE resolution
+  models/               Three retrievers and shared query preprocessing
+  data/                 Cleaning, dataset construction, grouped split, validation
+  evaluation/           Metrics and three-model evaluation
+docs/                   Data cleaning, leakage analysis, model documentation
+SETUP.md                Original Debian VM setup notes
+```
+
+## Dataset and leakage policy
+
+Sources: NVD CVE records for 2023–2025 and the MITRE CWE Comprehensive View. Initial cleaning produced 92,935 CVEs, 632 unique CWE mappings, and 969 CWE definitions. After alignment, the full pair dataset contains 92,793 CVEs across 610 classes; Top 25 contains 66,369 records and Top 50 contains 77,711.
+
+The official grouped split contains 62,168 training records and 15,543 test records across exactly 50 CWE classes, with no overlapping CVE IDs. Template groups stay on one side of the split. Explicit CWE identifiers are removed from retrieval queries; official CWE names are flagged rather than rewritten using labels. Compare models on **`leak_flag == 0`**, the 13,915-query clean test subset; full-test results provide a reference.
+
+Production datasets, model weights, embeddings, and evaluation artifacts are stored on the Debian VM, outside Git:
 
 ```text
 /home/data/
 ├── raw/
-│   ├── cwe/
-│   │   └── CWE_comprehensive_view.csv
-│   └── nvd/
-│       ├── nvdcve-2.0-2023.json
-│       ├── nvdcve-2.0-2024.json
-│       └── nvdcve-2.0-2025.json
+│   ├── cwe/CWE_comprehensive_view.csv
+│   └── nvd/nvdcve-2.0-{2023,2024,2025}.json
 ├── processed/
-│   ├── cve_clean.csv          # Step 1
-│   ├── cwe_clean.csv          # Step 1
-│   ├── cve_cwe_pairs.csv      # Step 2：完整 master dataset
-│   ├── cve_cwe_top25.csv      # Step 2
-│   ├── cve_cwe_top50.csv      # Step 2：主实验候选集合
-│   ├── train.csv              # leakage-controlled grouped split
-│   └── test.csv               # official evaluation set
+│   ├── cve_clean.csv
+│   ├── cwe_clean.csv
+│   ├── cve_cwe_pairs.csv
+│   ├── cve_cwe_top25.csv
+│   ├── cve_cwe_top50.csv
+│   ├── train.csv
+│   └── test.csv
 ├── flagged_data/
-│   ├── v1_train.csv           # 旧的 leakage-prone split（仅历史参考）
+│   ├── v1_train.csv
 │   └── v1_test.csv
-├── embeddings/
-│   └── minilm/
-│       ├── cwe_embeddings.npy
-│       └── cwe_metadata.csv
+├── embeddings/minilm/
+│   ├── cwe_embeddings.npy
+│   └── cwe_metadata.csv
 └── results/
-    ├── cwe_distribution.csv   # Step 2：每个 CWE 的 CVE 数量
-    └── dataset_summary.txt    # Step 2：统计结果和验证结果
+    ├── {tfidf,bm25,minilm}_metrics.csv
+    ├── {tfidf,bm25,minilm}_predictions.csv
+    ├── model_comparison.csv
+    ├── cwe_distribution.csv
+    └── dataset_summary.txt
 ```
 
-## 代码
+`DATA_ROOT` defaults to `/home/data`. The official split is `/home/data/processed/train.csv` and `/home/data/processed/test.csv`. Old v1 files are historical references only. Missing VM files in a source-only checkout are expected.
 
-| 文件 | 作用 |
-| --- | --- |
-| `src/data/data_util.py` | 共用的路径和工具函数 |
-| `src/data/process_cwe.py` | Step 1：清洗 MITRE CWE 数据 → `cwe_clean.csv` |
-| `src/data/process_cve.py` | Step 1：清洗 NVD CVE 数据 → `cve_clean.csv` |
-| `src/data/build_dataset.py` | Step 2：匹配 CVE 和 CWE，生成 pair / Top 25 / Top 50 数据集和分布统计，并做验证 |
-| `src/data/validate_step2.py` | Step 2：独立检查所有输出文件 |
-| `src/data/validate_result.py` | 兼容旧命令，调用规范的 `validate_step2.py` 验证器 |
-| `src/data/split_dataset.py` | 生成官方 grouped train/test split，并标记 `leak_flag` |
-| `src/models/` | TF-IDF、BM25、MiniLM Top-50 retrievers |
-| `src/evaluation/` | 统一评估 `all` 和 `clean` subsets |
-| `src/api/main.py` | FastAPI JSON API |
-| `docs/data_cleaning.md` | Step 2 详细统计和划分前的数据清洗计划 |
+## Environment setup
 
-## 如何运行
-
-在项目根目录激活 `.venv`：
+Backend environment tested by the project team: Debian 13, Python 3.13, virtual environment. Run from the repository root:
 
 ```bash
-cd ~/cs410_project
+python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install pandas numpy scikit-learn rank-bm25 torch sentence-transformers fastapi uvicorn
 ```
 
-**Step 1：数据清洗**（在 `src/data` 下运行）
+There is no backend requirements lockfile in this repository. The command above covers the current backend imports; additional data-tool packages and original VM configuration are documented in [SETUP.md](SETUP.md). Use the existing VM environment when available.
+
+Frontend: Node.js 20.19+ or 22.12+ (Node 24 LTS recommended) and npm. Dependencies are declared in `frontend/package.json` and locked in `frontend/package-lock.json`.
 
 ```bash
-cd src/data
-python process_cwe.py
-python process_cve.py
+cd frontend
+npm ci
+cp .env.example .env.local
 ```
 
-**Step 2：生成最终数据集**
+## Run the backend
+
+From the repository root with the virtual environment active and production data available:
 
 ```bash
-python build_dataset.py
+uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-运行结束时会打印 Dataset Summary 和 Final Validation，同样的内容保存在 `/home/data/results/dataset_summary.txt`。最后一行显示 `All checks passed. Step 2 complete.` 表示成功。
+Open `/docs` for OpenAPI documentation. Other endpoints: `GET /`, `GET /health`, `GET /models`, and `POST /search`. `/health` checks process liveness; it does not preload models or verify production data. Models initialize on first use, so the first search may take longer.
 
-**Step 2：独立验证**（回到项目根目录）
+Keep loopback binding behind a reverse proxy or SSH tunnel. Use `--host 0.0.0.0` only when intentionally allowing network access and configure firewall/TLS accordingly.
+
+## Run the frontend
+
+In a second terminal:
 
 ```bash
-cd ~/cs410_project
-python src/data/validate_step2.py
+cd frontend
+npm run dev
 ```
 
-最后显示 `STEP 2 VALIDATION PASSED` 表示所有输出文件都正确。
+Open `http://127.0.0.1:5173`. `VITE_API_BASE_URL=/api` sends browser requests to Vite; Vite forwards `/api/search` to `http://127.0.0.1:8000/search`. `API_PROXY_TARGET` changes that server-side target. No backend CORS change is needed for this same-origin development setup.
 
-## Step 2 结果
-
-| 数据集 | CVE 数量 | CWE 类别 |
-| --- | --- | --- |
-| `cve_cwe_pairs.csv` | 92,793 | 610 |
-| `cve_cwe_top25.csv` | 66,369 | 25 |
-| `cve_cwe_top50.csv` | 77,711 | 50 |
-
-匹配阶段删除了 142 条（0.15%）。详细统计和注意事项见 [docs/data_cleaning.md](docs/data_cleaning.md)。
-
-## Retrieval、评估与 API
-
-主实验固定使用 Top 50。以下命令均从项目根目录运行：
+For a backend running on the VM, an SSH tunnel lets local Vite use the same loopback target:
 
 ```bash
+ssh -L 8000:127.0.0.1:8000 user@your-vm-host
+```
+
+Replace the SSH user/host with your configuration. No public VM address is embedded in the application.
+
+```bash
+npm run typecheck
+npm test
+npm run build
+npm run preview
+```
+
+`build` writes static files to `frontend/dist/`; `preview` inspects those files locally. The development proxy is not a production reverse proxy. For deployment, serve `dist/` and route `/api/*` to FastAPI while stripping `/api`. Alternatively, set `VITE_API_BASE_URL` to the HTTPS API URL at build time and add the exact frontend origin to backend CORS. The current backend has no cross-origin CORS configuration. Vite variables are public build-time values; never put secrets in them. See [frontend/README.md](frontend/README.md).
+
+## API examples
+
+```bash
+curl -X POST http://127.0.0.1:8000/search \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"CVE-2023-0015","model":"tfidf","top_k":5}'
+
+curl -X POST http://127.0.0.1:8000/search \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"Unsanitized user input is inserted into a SQL query.","model":"minilm","top_k":5}'
+```
+
+Responses contain `input_type` (`cve_id` or `natural_language`), `original_query`, `resolved_query`, nullable `cve_id`, `model`, `top_k`, and `results`. Each result has `rank`, `cwe_id`, `name`, and numeric `score`. The UI offers Top 1/3/5; the backend accepts integer `top_k` values from 1 to 10.
+
+Malformed standalone CVE IDs and empty queries return 400; unavailable local CVEs return 404; invalid request fields return 422; unavailable model/data resources return 503; retrieval failures return 500. The UI maps these to safe messages and validates successful response fields before rendering. A ranking error is a model limitation, not an HTTP integration failure.
+
+## Verified evaluation results
+
+These are the project team's completed VM experiment results supplied in the November 21 handoff, preserved here without rerunning evaluation. Official clean subset: **13,915 queries, `leak_flag == 0`**.
+
+| Model | Recall@1 | Recall@3 | Recall@5 | MRR | nDCG@5 |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF | 0.616673 | 0.741861 | 0.789436 | 0.682228 | 0.709027 |
+| BM25 | 0.419763 | 0.575207 | 0.655839 | 0.507136 | 0.544148 |
+| MiniLM | 0.444916 | 0.597413 | 0.679986 | 0.530485 | 0.567641 |
+
+Full test reference (15,543 queries):
+
+| Model | Recall@1 |
+|---|---:|
+| TF-IDF | 0.656180 |
+| BM25 | 0.478222 |
+| MiniLM | 0.499775 |
+
+TF-IDF currently performs best. Higher full-test scores illustrate the effect of label leakage. Existing results remain under `/home/data/results/`; they are not recomputed during frontend setup.
+
+## Data pipeline reference
+
+The following commands regenerate data; they are unnecessary for running the WebApp against existing VM artifacts. Do not rerun the established split during frontend setup.
+
+```bash
+python -m src.data.process_cwe
+python -m src.data.process_cve
+python -m src.data.build_dataset
+python -m src.data.validate_step2
+# Only when intentionally regenerating the official grouped split:
 python -m src.data.split_dataset
+# Only for an intentional new evaluation:
 python -m src.evaluation.evaluate_baselines
-uvicorn src.api.main:app
 ```
 
-评估计算 Recall@1/3/5、MRR 和 nDCG@5。模型比较以
-`test[test["leak_flag"] == 0]` 的 `clean` subset 为准，同时保存 `all` 结果供参考。
+Further details: [data cleaning](docs/data_cleaning.md), [leakage analysis](docs/data_leakage_findings.md), [model documentation](docs/model_training.md), and [historical migration notes](docs/v2_changes.md).
+
+## Current progress and remaining delivery work
+
+Completed on the VM by the project team: data preparation, leakage controls, all three retrievers, saved MiniLM embeddings, three-model evaluation, natural-language API search, and local CVE lookup (including `CVE-2023-0015`). The frontend implementation now includes typed integration, responsive search/results views, loading/error handling, and development proxy configuration. The WebApp has not been deployed or tested against production data from this source-only environment.
+
+| Dates (2026) | Remaining work |
+|---|---|
+| November 21–22 | Finish backend API smoke checks; submit course progress report with `#progress`. |
+| November 23–25 | Run the frontend against the VM; test CVE IDs, descriptions, all models, Top 1/3/5, and error cases. |
+| November 26–27 | Complete browser/mobile integration testing, fix UI/API issues, finalize documentation and hosting. |
+| November 28–30 | Prepare presentation, record demo, finalize code/docs, complete submission checks. |
+| December 1 | Project completion target. |
+
+No fine-tuning, hybrid retrieval, external NVD integration, accounts, or database infrastructure is required for this delivery.

@@ -27,7 +27,7 @@ CVE_FILE = (
 )
 
 CVE_PATTERN = re.compile(
-    r"^CVE-\d{4}-\d+$",
+    r"^CVE-\d{4}-\d{4,}$",
     re.IGNORECASE,
 )
 
@@ -230,6 +230,11 @@ def resolve_query(
             description,
             cve_id,
         )
+
+    # Reject malformed standalone identifiers without misclassifying prose
+    # that happens to mention a CVE.
+    if re.match(r"^CVE(?:-|$)", query, re.IGNORECASE) and not re.search(r"\s", query):
+        raise ValueError("Invalid CVE ID format. Use CVE-YYYY-NNNN (for example CVE-2023-0015).")
 
     return (
         "natural_language",
