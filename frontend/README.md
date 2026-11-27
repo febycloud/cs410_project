@@ -1,6 +1,6 @@
 # CVE-to-CWE WebApp
 
-React, TypeScript, Vite, and standard CSS. FastAPI resolves CVE IDs and performs retrieval; the browser sends `POST /search` requests only.
+React, TypeScript, Vite, and Material UI (MUI). FastAPI resolves CVE IDs and performs retrieval through `POST /search`.
 
 ## Setup
 

@@ -9,7 +9,7 @@ A retrieval tool for students, developers, and security researchers exploring ho
 - CVE ID lookup from the processed local NVD dataset; no external NVD API calls.
 - Natural-language search using TF-IDF with cosine similarity, BM25, or pretrained `sentence-transformers/all-MiniLM-L6-v2`.
 - All models search the same Top 50 CWE definitions using their `search_text`. No MiniLM fine-tuning has been performed.
-- React + TypeScript WebApp with model selection, Top 1/3/5 results, resolved descriptions, loading states, and readable errors.
+- React + TypeScript WebApp using Material UI for model selection, Top 1/3/5 results, resolved descriptions, loading states, and errors.
 - Model scores are raw relevance scores, not probabilities, and are not directly comparable between models.
 
 ```text
@@ -29,7 +29,7 @@ frontend/
   src/components/       SearchForm, ModelSelector, ResultsList, ResultCard
   src/services/api.ts   HTTP client and runtime response validation
   src/types/retrieval.ts
-  src/App.tsx, App.css, index.css, main.tsx
+  src/App.tsx, main.tsx
   .env.example, index.html, package.json, tsconfig.json, vite.config.ts
   README.md
 src/
