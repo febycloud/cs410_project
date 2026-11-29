@@ -258,7 +258,7 @@ def main():
     had_id = df["cve_description"].str.contains(r"\bCWE[-\s]?\d+\b", case=False, regex=True)
     df["cve_description"] = df["cve_description"].map(remove_cwe_ids)
 
-    # Leak 2: official CWE names in the text (flag only)
+    # Flag official name matches so both subsets can use the same descriptions.
     df["leak_flag"], n_names = add_leak_flag(df)
 
     # Leak 3: template groups

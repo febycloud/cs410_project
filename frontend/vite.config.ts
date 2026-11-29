@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
+          // The browser uses /api/search, while FastAPI exposes /search.
           rewrite: (path) => path.replace(/^\/api(?=\/|$)/, ''),
         },
       },

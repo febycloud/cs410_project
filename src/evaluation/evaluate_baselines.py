@@ -36,6 +36,7 @@ RESULTS_DIR = (
 
 EXPECTED_CANDIDATE_COUNT = 50
 
+# Rankings stop at five, so matches beyond five contribute zero to MRR.
 TOP_K = 5
 
 
@@ -265,6 +266,7 @@ def rank_minilm_batch(
 
     rows = []
 
+    # Batch search preserves input order, which keeps each ranking with its CVE.
     for row, results in zip(
         test_df.itertuples(
             index=False

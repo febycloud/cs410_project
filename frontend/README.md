@@ -8,7 +8,6 @@ Use Node.js 20.19+ or 22.12+ and npm. From this directory:
 
 ```bash
 npm ci
-cp .env.example .env.local
 npm run dev
 ```
 
@@ -25,7 +24,7 @@ uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 | `VITE_API_BASE_URL` | `/api` | Browser API prefix, compiled into the bundle. |
 | `API_PROXY_TARGET` | `http://127.0.0.1:8000` | Vite development server's backend target; `/api` is stripped. |
 
-Restart Vite after changing configuration. For remote VM access, use an SSH tunnel or point the development proxy at an accessible API. No public IP is hardcoded. Do not place secrets in Vite environment variables.
+Copy `.env.example` to `.env.local` to override the defaults and restart Vite after changes. For SSH tunnel examples, see the [VM access instructions](../README.md#access-the-vm-from-your-laptop).
 
 ## Scripts
 
@@ -36,7 +35,7 @@ npm run build      # TypeScript check and Vite production build
 npm run preview    # Inspect static build locally
 ```
 
-Production output is `dist/`. Production hosting must route `/api/*` to FastAPI and strip `/api`; Vite's development proxy is not included in the build or preview. For separate origins, build with the correct HTTPS `VITE_API_BASE_URL` and configure an explicit allowed origin in FastAPI CORS before using that mode.
+Production output is `dist/`. Vite preview uses the local proxy settings by default. When hosting the static build, forward `/api/*` to FastAPI and strip `/api` in the hosting proxy. For separate origins, build with the HTTPS `VITE_API_BASE_URL` and configure an explicit allowed origin in FastAPI CORS.
 
 ## Interface and contract
 

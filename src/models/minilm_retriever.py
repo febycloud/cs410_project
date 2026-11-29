@@ -302,6 +302,7 @@ class MiniLMRetriever:
             .reset_index(drop=True)
         )
 
+        # Each cached vector belongs to the CWE at the same row position.
         if not metadata.equals(
             current_metadata
         ):
@@ -474,6 +475,7 @@ class MiniLMRetriever:
             )
         )
 
+        # With unit-length embeddings, the dot product is cosine similarity.
         scores = np.dot(
             self.cwe_embeddings,
             query_embedding,

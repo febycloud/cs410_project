@@ -90,13 +90,14 @@ python -m pip install pandas numpy scikit-learn rank-bm25 torch sentence-transfo
 
 There is no backend requirements lockfile in this repository. The command above covers the current backend imports; additional data-tool packages and original VM configuration are documented in [SETUP.md](SETUP.md). Use the existing VM environment when available.
 
-Frontend: Node.js 20.19+ or 22.12+ (Node 24 LTS recommended) and npm. Dependencies are declared in `frontend/package.json` and locked in `frontend/package-lock.json`.
+Install Node.js 20.19+ or 22.12+ and npm on the machine that runs Vite. `npm ci` installs the versions in `frontend/package-lock.json`, including Material UI. A VM that runs only FastAPI needs the Python environment above.
 
 ```bash
 cd frontend
 npm ci
-cp .env.example .env.local
 ```
+
+The defaults work when Vite and FastAPI can reach each other on loopback. Copy `.env.example` to `.env.local` if you need to customize the connection.
 
 ## Run the backend
 
@@ -121,13 +122,16 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. `VITE_API_BASE_URL=/api` sends browser requests to Vite; Vite forwards `/api/search` to `http://127.0.0.1:8000/search`. `API_PROXY_TARGET` changes that server-side target. No backend CORS change is needed for this same-origin development setup.
 
-For a backend running on the VM, an SSH tunnel lets local Vite use the same loopback target:
+### Access the VM from your laptop
 
-```bash
-ssh -L 8000:127.0.0.1:8000 user@your-vm-host
-```
+Run the matching SSH command on your laptop and keep that terminal open. Replace `user@your-vm-host` with your SSH login.
 
-Replace the SSH user/host with your configuration. No public VM address is embedded in the application.
+- **FastAPI and Vite both run on the VM.** Run `ssh -N -L 5173:127.0.0.1:5173 user@your-vm-host`. Vite forwards search requests to FastAPI on the VM.
+- **FastAPI runs on the VM and Vite runs on your laptop.** Run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host`. Start Vite on your laptop after opening the tunnel.
+
+Open `http://127.0.0.1:5173` in your laptop browser in either setup.
+
+### Frontend checks
 
 ```bash
 npm run typecheck
@@ -136,7 +140,9 @@ npm run build
 npm run preview
 ```
 
-`build` writes static files to `frontend/dist/`; `preview` inspects those files locally. The development proxy is not a production reverse proxy. For deployment, serve `dist/` and route `/api/*` to FastAPI while stripping `/api`. Alternatively, set `VITE_API_BASE_URL` to the HTTPS API URL at build time and add the exact frontend origin to backend CORS. The current backend has no cross-origin CORS configuration. Vite variables are public build-time values; never put secrets in them. See [frontend/README.md](frontend/README.md).
+`build` writes static files to `frontend/dist/`. `preview` serves those files locally and uses the Vite proxy settings by default. For deployment, serve `dist/` and route `/api/*` to FastAPI while stripping `/api`. For a separate API origin, set `VITE_API_BASE_URL` to its HTTPS URL at build time and configure the exact frontend origin in FastAPI CORS. Vite variables are public build-time values. See [frontend/README.md](frontend/README.md).
+
+For a demo using the VM dataset, search for `CVE-2023-0015` and check that the app displays its resolved description. Then try a plain-language query and switch models and Top-K settings. This checks the search flow and the returned ranking format. The evaluation below measures model quality across the test set.
 
 ## API examples
 
@@ -156,7 +162,9 @@ Malformed standalone CVE IDs and empty queries return 400; unavailable local CVE
 
 ## Verified evaluation results
 
-These are the project team's completed VM experiment results supplied in the November 21 handoff, preserved here without rerunning evaluation. Official clean subset: **13,915 queries, `leak_flag == 0`**.
+These results are from the team's VM evaluation. The primary comparison uses **13,915 queries with `leak_flag == 0`**. An official CWE name in a description can directly match the candidate text and inflate scores, particularly for lexical retrieval.
+
+Each query has one reference CWE. Recall@K measures whether it appears in the first K results, while MRR and nDCG reward higher placements. The evaluation requests five results per query, so the reported MRR gives zero credit to a match outside the returned five. The WebApp's relevance scores are on each model's own scale.
 
 | Model | Recall@1 | Recall@3 | Recall@5 | MRR | nDCG@5 |
 |---|---:|---:|---:|---:|---:|

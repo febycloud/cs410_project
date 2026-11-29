@@ -15,6 +15,7 @@ function isResult(value: unknown): value is CWEResult {
 }
 
 export function parseSearchResponse(value: unknown, request: SearchRequest): SearchResponse {
+  // Check the server payload at runtime before rendering links and scores.
   if (!object(value) || !['cve_id', 'natural_language'].includes(String(value.input_type))
     || typeof value.original_query !== 'string' || typeof value.resolved_query !== 'string'
     || !value.resolved_query.trim() || value.model !== request.model || value.top_k !== request.top_k
