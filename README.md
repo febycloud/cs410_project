@@ -99,7 +99,19 @@ npm ci
 
 The defaults work when Vite and FastAPI can reach each other on loopback. Copy `.env.example` to `.env.local` if you need to customize the connection.
 
-## Run the backend
+## Build and start both on the VM
+
+From the repository root, with the Python environment, Node.js/npm and VM data set up, run:
+
+```bash
+bash deploy.sh
+```
+
+The script installs the locked frontend dependencies, builds the React app and starts Uvicorn. One server serves the UI at `http://127.0.0.1:8000/` and FastAPI under `/api`, including `/api/health` and `/api/docs`. Keep the terminal open and press Ctrl+C to stop both.
+
+From your laptop, run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host` and open `http://127.0.0.1:8000/` in your browser. If port 8000 is in use on the VM, start with `PORT=8080 bash deploy.sh` and change the remote port in the tunnel to 8080. Set `BACKEND_PYTHON` to the Python executable if your virtual environment lives outside `.venv`.
+
+## Run the backend separately
 
 From the repository root with the virtual environment active and production data available:
 
@@ -111,7 +123,7 @@ Open `/docs` for OpenAPI documentation. Other endpoints: `GET /`, `GET /health`,
 
 Keep loopback binding behind a reverse proxy or SSH tunnel. Use `--host 0.0.0.0` only when intentionally allowing network access and configure firewall/TLS accordingly.
 
-## Run the frontend
+## Run the frontend for development
 
 In a second terminal:
 
