@@ -121,6 +121,24 @@ One server serves the UI at `http://127.0.0.1:8000/` and FastAPI under `/api`, i
 
 From your laptop, run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host` and open `http://127.0.0.1:8000/` in your browser. If port 8000 is in use on the VM, start with `PORT=8080 bash deploy.sh` and change the remote port in the tunnel to 8080. Set `BACKEND_PYTHON` to the Python executable if your virtual environment lives outside `.venv`.
 
+## Keep the app running on the VM
+
+After building the frontend and installing dependencies with `deploy.sh`, stop any foreground copy with Ctrl+C. On the Debian VM, run this from the project directory as your regular user:
+
+```bash
+bash install-service.sh
+```
+
+The installer uses sudo to enable and start `cve-cwe.service`. It runs the app on `127.0.0.1:8000` for the existing Caddy reverse proxy, starts it at boot, and restarts it after a failure. If you use a different data directory or Python environment, set `DATA_ROOT` or `BACKEND_PYTHON` to its absolute path. The defaults are `/home/data` and the project's `.venv/bin/python`.
+
+Make sure your existing Caddy service also starts at boot:
+
+```bash
+sudo systemctl enable --now caddy
+```
+
+Once the installer reports that the app is running, close VS Code or disconnect SSH and test the public link. To inspect the app later, use `sudo systemctl status cve-cwe --no-pager` or `sudo journalctl -u cve-cwe -n 50 --no-pager`.
+
 ## Run the backend separately
 
 From the repository root with the virtual environment active and production data available:
