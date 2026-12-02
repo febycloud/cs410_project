@@ -10,3 +10,4 @@ frontend/dist/
 .env.local
 .env.*.local
 *.tsbuildinfo
+src/api/__pycache__/main.cpython-313.pyc
