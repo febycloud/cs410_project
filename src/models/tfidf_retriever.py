@@ -3,12 +3,16 @@ import os
 
 import numpy as np
 import pandas as pd
+from scipy.sparse import csr_matrix
+from sklearn import __version__ as sklearn_version
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 try:
+    from .index_cache import WEIGHTS_DIR, corpus_key, load_index, save_index
     from .query_preprocessing import remove_cwe_ids
 except ImportError:
+    from index_cache import WEIGHTS_DIR, corpus_key, load_index, save_index
     from query_preprocessing import remove_cwe_ids
 
 
@@ -16,6 +20,8 @@ DATA_ROOT = Path(os.getenv("DATA_ROOT", "/home/data"))
 
 CWE_FILE = DATA_ROOT / "processed" / "cwe_clean.csv"
 TOP50_FILE = DATA_ROOT / "processed" / "cve_cwe_top50.csv"
+INDEX_FILE = WEIGHTS_DIR / "tfidf.json"
+VECTORIZER_OPTIONS = {"lowercase": True, "stop_words": "english", "ngram_range": (1, 2)}
 
 
 class TfidfRetriever:
@@ -41,7 +47,10 @@ class TfidfRetriever:
         self.candidate_file = Path(candidate_file)
 
         self._load_data()
-        self._build_index()
+        key = corpus_key(self.cwe_df, ["tfidf-v1", VECTORIZER_OPTIONS], sklearn_version)
+        if not load_index(INDEX_FILE, key, self._restore_index):
+            self._build_index()
+            save_index(INDEX_FILE, key, self._index_data())
 
     def _load_data(self):
         """
@@ -162,11 +171,7 @@ class TfidfRetriever:
         Build the TF-IDF representation for all CWE documents.
         """
 
-        self.vectorizer = TfidfVectorizer(
-            lowercase=True,
-            stop_words="english",
-            ngram_range=(1, 2),
-        )
+        self.vectorizer = TfidfVectorizer(**VECTORIZER_OPTIONS)
 
         self.cwe_matrix = self.vectorizer.fit_transform(
             self.cwe_df["search_text"]
@@ -176,6 +181,33 @@ class TfidfRetriever:
             f"TF-IDF matrix shape: "
             f"{self.cwe_matrix.shape}"
         )
+
+    def _index_data(self):
+        matrix = self.cwe_matrix
+        return {
+            "vocabulary": {term: int(index) for term, index in self.vectorizer.vocabulary_.items()},
+            "idf": self.vectorizer.idf_.tolist(),
+            "data": matrix.data.tolist(),
+            "indices": matrix.indices.tolist(),
+            "indptr": matrix.indptr.tolist(),
+        }
+
+    def _restore_index(self, index):
+        vocabulary = index["vocabulary"]
+        idf = np.asarray(index["idf"], dtype=float)
+        if not isinstance(vocabulary, dict) or idf.shape != (len(vocabulary),):
+            raise ValueError("Invalid cached TF-IDF vocabulary or IDF")
+
+        matrix = csr_matrix(
+            (index["data"], index["indices"], index["indptr"]),
+            shape=(len(self.cwe_df), len(vocabulary)),
+            dtype=float,
+        )
+        matrix.check_format(full_check=True)
+        vectorizer = TfidfVectorizer(vocabulary=vocabulary, **VECTORIZER_OPTIONS)
+        vectorizer.idf_ = idf
+        self.vectorizer = vectorizer
+        self.cwe_matrix = matrix
 
     def search(
         self,

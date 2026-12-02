@@ -107,7 +107,11 @@ From the repository root, with Python 3.13 and Node.js/npm available, run:
 bash deploy.sh
 ```
 
-The launcher checks the three required CSVs in the bundled `data/processed/` before installing dependencies. On the VM, run `DATA_ROOT=/home/data bash deploy.sh` to use the VM's data and existing MiniLM embeddings. With the bundled data, MiniLM can generate its CWE embeddings on first use and needs access to its pretrained weights, either in the server cache or through a download.
+The launcher checks the three required CSVs in the bundled `data/processed/` before installing dependencies. On the VM, run `DATA_ROOT=/home/data bash deploy.sh` to use the VM's data and existing MiniLM embeddings.
+
+On the first MiniLM search, the backend loads the pretrained encoder from its existing model cache or downloads it, then saves a reusable bundle with weights, tokenizer, and configuration under `src/weights/all-MiniLM-L6-v2/`. Later starts load that directory directly without contacting the model hub. Copy the whole directory to the same place in another checkout to reuse it. If you saved a bundle using the previous path, you can copy it from `$DATA_ROOT/models/minilm/all-MiniLM-L6-v2/`. The backend stores generated CWE vectors separately under `$DATA_ROOT/embeddings/minilm/`.
+
+TF-IDF and BM25 save their fitted search indexes to `src/weights/tfidf.json` and `src/weights/bm25.json` on first use. Later starts reuse those files when the ordered CWE corpus and index library version match. The processed CSVs are still required to load the candidate definitions and resolve CVE IDs.
 
 The script creates `.venv` if needed and uses pip to install any missing backend libraries. It installs the locked frontend dependencies, builds the React app, and starts Uvicorn. The first setup may take a while because PyTorch is a large download. Python, Node.js, and npm are system prerequisites. On Debian or Ubuntu, Python may also need the `python3-venv` package.
 

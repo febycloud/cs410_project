@@ -1,5 +1,7 @@
-from pathlib import Path
+import errno
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -33,6 +35,7 @@ CWE_METADATA_FILE = (
 DEFAULT_MODEL_NAME = (
     "sentence-transformers/all-MiniLM-L6-v2"
 )
+LOCAL_MODEL_DIR = Path(__file__).resolve().parents[1] / "weights" / "all-MiniLM-L6-v2"
 
 
 class MiniLMRetriever:
@@ -212,6 +215,15 @@ class MiniLMRetriever:
     # =========================================================
 
     def _load_model(self):
+        if self.model_name == DEFAULT_MODEL_NAME and LOCAL_MODEL_DIR.is_dir():
+            print(f"Loading saved MiniLM model from {LOCAL_MODEL_DIR}")
+            self.model = SentenceTransformer(
+                str(LOCAL_MODEL_DIR),
+                device=self.device,
+                local_files_only=True,
+            )
+            return
+
         print(
             f"Loading model: {self.model_name}"
         )
@@ -220,6 +232,24 @@ class MiniLMRetriever:
             self.model_name,
             device=self.device,
         )
+
+        if self.model_name == DEFAULT_MODEL_NAME:
+            self._save_local_model()
+
+    def _save_local_model(self):
+        LOCAL_MODEL_DIR.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(prefix=".minilm-", dir=LOCAL_MODEL_DIR.parent) as directory:
+            export_dir = Path(directory) / "model"
+            self.model.save_pretrained(str(export_dir), safe_serialization=True)
+            # Publish the complete bundle together so other loaders never see a partial save.
+            try:
+                export_dir.rename(LOCAL_MODEL_DIR)
+            except OSError as error:
+                if error.errno not in (errno.EEXIST, errno.ENOTEMPTY) or not LOCAL_MODEL_DIR.is_dir():
+                    raise
+                return  # Another process published the same model first.
+
+        print(f"Saved MiniLM model to {LOCAL_MODEL_DIR}")
 
     # =========================================================
     # Embeddings

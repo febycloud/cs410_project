@@ -1,3 +1,4 @@
+from importlib.metadata import version
 from pathlib import Path
 import os
 import re
@@ -7,8 +8,10 @@ import pandas as pd
 from rank_bm25 import BM25Okapi
 
 try:
+    from .index_cache import WEIGHTS_DIR, corpus_key, load_index, save_index
     from .query_preprocessing import remove_cwe_ids
 except ImportError:
+    from index_cache import WEIGHTS_DIR, corpus_key, load_index, save_index
     from query_preprocessing import remove_cwe_ids
 
 
@@ -16,6 +19,9 @@ DATA_ROOT = Path(os.getenv("DATA_ROOT", "/home/data"))
 
 CWE_FILE = DATA_ROOT / "processed" / "cwe_clean.csv"
 TOP50_FILE = DATA_ROOT / "processed" / "cve_cwe_top50.csv"
+INDEX_FILE = WEIGHTS_DIR / "bm25.json"
+# State read by rank_bm25 after indexing or during scoring.
+INDEX_FIELDS = ("k1", "b", "epsilon", "corpus_size", "avgdl", "doc_freqs", "idf", "doc_len", "average_idf")
 
 
 def tokenize(text: str):
@@ -57,7 +63,10 @@ class BM25Retriever:
         self.candidate_file = Path(candidate_file)
 
         self._load_data()
-        self._build_index()
+        key = corpus_key(self.cwe_df, "bm25-v1", version("rank-bm25"))
+        if not load_index(INDEX_FILE, key, self._restore_index):
+            self._build_index()
+            save_index(INDEX_FILE, key, {name: getattr(self.bm25, name) for name in INDEX_FIELDS})
 
     def _load_data(self):
         """
@@ -185,19 +194,31 @@ class BM25Retriever:
         Build BM25 index from CWE search text.
         """
 
-        self.tokenized_corpus = [
+        tokenized_corpus = [
             tokenize(text)
             for text in self.cwe_df["search_text"]
         ]
 
         self.bm25 = BM25Okapi(
-            self.tokenized_corpus
+            tokenized_corpus
         )
 
         print(
             f"BM25 index built with "
-            f"{len(self.tokenized_corpus)} documents"
+            f"{len(tokenized_corpus)} documents"
         )
+
+    def _restore_index(self, index):
+        state = {name: index[name] for name in INDEX_FIELDS}
+        count = len(self.cwe_df)
+        if not (state["corpus_size"] == len(state["doc_freqs"]) == len(state["doc_len"]) == count):
+            raise ValueError("Cached BM25 index does not match the corpus size")
+
+        # Restore the scores' inputs without running BM25's corpus scan again.
+        bm25 = BM25Okapi.__new__(BM25Okapi)
+        bm25.__dict__.update(state)
+        bm25.tokenizer = None
+        self.bm25 = bm25
 
     def search(
         self,

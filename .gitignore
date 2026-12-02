@@ -3,6 +3,9 @@ __pycache__/
 .venv/
 node_modules/
 frontend/dist/
+/data/models/minilm/
+/data/embeddings/minilm/
+/src/weights/
 .env
 .env.local
 .env.*.local
