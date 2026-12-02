@@ -10,6 +10,30 @@ case "$OSTYPE" in
     ;;
 esac
 
+if [[ -z ${DATA_ROOT:-} ]]; then
+  if [[ -d "$PWD/data/processed" ]]; then
+    DATA_ROOT="$PWD/data"
+  else
+    DATA_ROOT=/home/data
+  fi
+fi
+export DATA_ROOT
+
+missing_data=()
+for file in cve_clean.csv cwe_clean.csv cve_cwe_top50.csv; do
+  path="$DATA_ROOT/processed/$file"
+  if [[ ! -f "$path" || ! -r "$path" || ! -s "$path" ]]; then
+    missing_data+=("$path")
+  fi
+done
+if (( ${#missing_data[@]} > 0 )); then
+  printf '%s\n' 'Required search data is missing, unreadable, or empty:' >&2
+  printf '  %s\n' "${missing_data[@]}" >&2
+  printf '%s\n' 'Use the bundled data directory or set DATA_ROOT to a directory containing processed/.' >&2
+  exit 1
+fi
+printf 'Using search data from %s\n' "$DATA_ROOT"
+
 missing_tools=()
 for tool in node npm; do
   if ! command -v "$tool" >/dev/null; then

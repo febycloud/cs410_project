@@ -47,7 +47,7 @@ Sources: NVD CVE records for 2023–2025 and the MITRE CWE Comprehensive View. I
 
 The official grouped split contains 62,168 training records and 15,543 test records across exactly 50 CWE classes, with no overlapping CVE IDs. Template groups stay on one side of the split. Explicit CWE identifiers are removed from retrieval queries; official CWE names are flagged rather than rewritten using labels. Compare models on **`leak_flag == 0`**, the 13,915-query clean test subset; full-test results provide a reference.
 
-Production datasets, model weights, embeddings, and evaluation artifacts are stored on the Debian VM, outside Git:
+This checkout includes processed CSVs under `data/processed/`, including the three files needed for search. The Debian VM also keeps this fuller data layout:
 
 ```text
 /home/data/
@@ -76,7 +76,7 @@ Production datasets, model weights, embeddings, and evaluation artifacts are sto
     └── dataset_summary.txt
 ```
 
-`DATA_ROOT` defaults to `/home/data`. The official split is `/home/data/processed/train.csv` and `/home/data/processed/test.csv`. Old v1 files are historical references only. Missing VM files in a source-only checkout are expected.
+For `deploy.sh`, the data root is an explicit `DATA_ROOT` if set, otherwise the repository's `data/` when `data/processed/` exists, otherwise `/home/data`. Running the API or data scripts directly still defaults to `/home/data`. Search uses `processed/cve_clean.csv`, `processed/cwe_clean.csv`, and `processed/cve_cwe_top50.csv`. The official train/test split is for evaluation, and the v1 files are historical references.
 
 ## Environment setup
 
@@ -99,13 +99,15 @@ npm ci
 
 The defaults work when Vite and FastAPI can reach each other on loopback. Copy `.env.example` to `.env.local` if you need to customize the connection.
 
-## Build and start both on the VM
+## Build and start both
 
-From the repository root, with Python 3.13, Node.js/npm, and the runtime data available, run:
+From the repository root, with Python 3.13 and Node.js/npm available, run:
 
 ```bash
 bash deploy.sh
 ```
+
+The launcher checks the three required CSVs in the bundled `data/processed/` before installing dependencies. On the VM, run `DATA_ROOT=/home/data bash deploy.sh` to use the VM's data and existing MiniLM embeddings. With the bundled data, MiniLM can generate its CWE embeddings on first use and needs access to its pretrained weights, either in the server cache or through a download.
 
 The script creates `.venv` if needed and uses pip to install any missing backend libraries. It installs the locked frontend dependencies, builds the React app, and starts Uvicorn. The first setup may take a while because PyTorch is a large download. Python, Node.js, and npm are system prerequisites. On Debian or Ubuntu, Python may also need the `python3-venv` package.
 
