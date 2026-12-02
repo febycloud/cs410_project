@@ -241,7 +241,7 @@ Further details: [data cleaning](docs/data_cleaning.md), [leakage analysis](docs
 
 ## Current progress and remaining delivery work
 
-As of December 1, 2026, the app is deployed on the Debian Vultr VM at [http://155.138.157.241/](http://155.138.157.241/). Caddy serves the public HTTP URL and forwards requests to the app. The app is enabled at boot as `cve-cwe.service`, so it can run independently of an SSH session.
+As of December 1, 2026, the app is deployed on a Debian Vultr VM. Caddy forwards public HTTP requests to the app, and `cve-cwe.service` starts it at boot. The live URL is shared in the course submission materials.
 
 Completed work includes dataset preparation, leakage controls, evaluation of TF-IDF, BM25, and MiniLM, and the Material UI search interface. Local checks passed for the frontend build, API contract, and ranked results from all three retrievers for `CVE-2023-0015`. MiniLM loaded the saved model with Hugging Face offline. The public homepage and `/api/health` both returned HTTP 200 from outside the VM.
 
