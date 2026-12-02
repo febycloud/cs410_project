@@ -186,12 +186,14 @@ For a demo using the VM dataset, search for `CVE-2023-0015` and check that the a
 
 ## API examples
 
+With the combined app running through `deploy.sh` or `cve-cwe.service`, send requests to `/api/search`. If you start FastAPI by itself with `uvicorn src.api.main:app`, use `/search`.
+
 ```bash
-curl -X POST http://127.0.0.1:8000/search \
+curl -X POST http://127.0.0.1:8000/api/search \
   -H 'Content-Type: application/json' \
   -d '{"query":"CVE-2023-0015","model":"tfidf","top_k":5}'
 
-curl -X POST http://127.0.0.1:8000/search \
+curl -X POST http://127.0.0.1:8000/api/search \
   -H 'Content-Type: application/json' \
   -d '{"query":"Unsanitized user input is inserted into a SQL query.","model":"minilm","top_k":5}'
 ```
