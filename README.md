@@ -241,14 +241,12 @@ Further details: [data cleaning](docs/data_cleaning.md), [leakage analysis](docs
 
 ## Current progress and remaining delivery work
 
-Completed on the VM by the project team: data preparation, leakage controls, all three retrievers, saved MiniLM embeddings, three-model evaluation, natural-language API search, and local CVE lookup (including `CVE-2023-0015`). The frontend implementation now includes typed integration, responsive search/results views, loading/error handling, and development proxy configuration. The WebApp has not been deployed or tested against production data from this source-only environment.
+As of December 1, 2026, the app is deployed on the Debian Vultr VM at [http://155.138.157.241/](http://155.138.157.241/). Caddy serves the public HTTP URL and forwards requests to the app. The app is enabled at boot as `cve-cwe.service`, so it can run independently of an SSH session.
 
-| Dates (2026) | Remaining work |
-|---|---|
-| November 21–22 | Finish backend API smoke checks; submit course progress report with `#progress`. |
-| November 23–25 | Run the frontend against the VM; test CVE IDs, descriptions, all models, Top 1/3/5, and error cases. |
-| November 26–27 | Complete browser/mobile integration testing, fix UI/API issues, finalize documentation and hosting. |
-| November 28–30 | Prepare presentation, record demo, finalize code/docs, complete submission checks. |
-| December 1 | Project completion target. |
+Completed work includes dataset preparation, leakage controls, evaluation of TF-IDF, BM25, and MiniLM, and the Material UI search interface. Local checks passed for the frontend build, API contract, and ranked results from all three retrievers for `CVE-2023-0015`. MiniLM loaded the saved model with Hugging Face offline. The public homepage and `/api/health` both returned HTTP 200 from outside the VM.
 
-No fine-tuning, hybrid retrieval, external NVD integration, accounts, or database infrastructure is required for this delivery.
+Final delivery checklist:
+
+- Open the public link after disconnecting SSH. Run a CVE ID search and a description search in the browser, and try all three models.
+- Submit the public URL and repository link along with any required presentation or demo materials.
+- Keep the VM, Caddy, and `cve-cwe.service` running throughout the grading period.
