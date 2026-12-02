@@ -85,10 +85,10 @@ Backend environment tested by the project team: Debian 13, Python 3.13, virtual 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install pandas numpy scikit-learn rank-bm25 torch sentence-transformers fastapi uvicorn
+python -m pip install -r requirements.txt
 ```
 
-There is no backend requirements lockfile in this repository. The command above covers the current backend imports; additional data-tool packages and original VM configuration are documented in [SETUP.md](SETUP.md). Use the existing VM environment when available.
+`requirements.txt` lists the backend libraries. Additional data-tool packages and the original VM configuration are documented in [SETUP.md](SETUP.md). For the combined deployment below, the script runs the Python setup for you.
 
 Install Node.js 20.19+ or 22.12+ and npm on the machine that runs Vite. `npm ci` installs the versions in `frontend/package-lock.json`, including Material UI. A VM that runs only FastAPI needs the Python environment above.
 
@@ -101,13 +101,15 @@ The defaults work when Vite and FastAPI can reach each other on loopback. Copy `
 
 ## Build and start both on the VM
 
-From the repository root, with the Python environment, Node.js/npm and VM data set up, run:
+From the repository root, with Python 3.13, Node.js/npm, and the runtime data available, run:
 
 ```bash
 bash deploy.sh
 ```
 
-The script installs the locked frontend dependencies, builds the React app and starts Uvicorn. One server serves the UI at `http://127.0.0.1:8000/` and FastAPI under `/api`, including `/api/health` and `/api/docs`. Keep the terminal open and press Ctrl+C to stop both.
+The script creates `.venv` if needed and uses pip to install any missing backend libraries. It installs the locked frontend dependencies, builds the React app, and starts Uvicorn. The first setup may take a while because PyTorch is a large download. Python, Node.js, and npm are system prerequisites. On Debian or Ubuntu, Python may also need the `python3-venv` package.
+
+One server serves the UI at `http://127.0.0.1:8000/` and FastAPI under `/api`, including `/api/health` and `/api/docs`. Keep the terminal open and press Ctrl+C to stop both.
 
 From your laptop, run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host` and open `http://127.0.0.1:8000/` in your browser. If port 8000 is in use on the VM, start with `PORT=8080 bash deploy.sh` and change the remote port in the tunnel to 8080. Set `BACKEND_PYTHON` to the Python executable if your virtual environment lives outside `.venv`.
 
