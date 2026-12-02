@@ -3,8 +3,33 @@ set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
-  printf '%s\n' 'Install Node.js and npm, then rerun deploy.sh. See README.md.' >&2
+case "$OSTYPE" in
+  msys*|cygwin*|mingw*)
+    printf '%s\n' 'Run deploy.sh in a Linux terminal through WSL. In VS Code, open the folder in WSL and use its integrated terminal.' >&2
+    exit 1
+    ;;
+esac
+
+missing_tools=()
+for tool in node npm; do
+  if ! command -v "$tool" >/dev/null; then
+    missing_tools+=("$tool")
+  fi
+done
+
+if (( ${#missing_tools[@]} > 0 )); then
+  printf 'This terminal cannot find: %s\n' "${missing_tools[*]}" >&2
+  if [[ -n ${WSL_DISTRO_NAME:-} || -n ${WSL_INTEROP:-} ]]; then
+    printf '%s\n' 'Install or activate Linux Node.js and npm inside this WSL distribution. A Windows installation uses a separate environment.' >&2
+  else
+    printf '%s\n' 'Install or activate Node.js and npm on the machine running this terminal, then rerun deploy.sh. See README.md.' >&2
+  fi
+  exit 1
+fi
+
+if [[ -n ${WSL_DISTRO_NAME:-} || -n ${WSL_INTEROP:-} ]] &&
+  [[ $(node -p 'process.platform') != linux ]]; then
+  printf '%s\n' 'This WSL terminal is using Windows Node.js. Install or activate Linux Node.js and npm inside WSL, then rerun deploy.sh.' >&2
   exit 1
 fi
 

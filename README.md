@@ -109,6 +109,8 @@ bash deploy.sh
 
 The script creates `.venv` if needed and uses pip to install any missing backend libraries. It installs the locked frontend dependencies, builds the React app, and starts Uvicorn. The first setup may take a while because PyTorch is a large download. Python, Node.js, and npm are system prerequisites. On Debian or Ubuntu, Python may also need the `python3-venv` package.
 
+On Windows, run the script inside WSL. In VS Code, open the project in a WSL window and use its integrated terminal. Install or activate Node.js and npm inside that WSL distribution, then confirm both with `node --version` and `npm --version` in the same terminal. If the terminal connects to the Debian VM over SSH, check both commands on the VM.
+
 One server serves the UI at `http://127.0.0.1:8000/` and FastAPI under `/api`, including `/api/health` and `/api/docs`. Keep the terminal open and press Ctrl+C to stop both.
 
 From your laptop, run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host` and open `http://127.0.0.1:8000/` in your browser. If port 8000 is in use on the VM, start with `PORT=8080 bash deploy.sh` and change the remote port in the tunnel to 8080. Set `BACKEND_PYTHON` to the Python executable if your virtual environment lives outside `.venv`.
