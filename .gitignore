@@ -1,13 +1,14 @@
 __pycache__/
+src/api/__pycache__
 *.py[cod]
 .venv/
 node_modules/
 frontend/dist/
 /data/models/minilm/
 /data/embeddings/minilm/
-/src/weights/
+/src/weights/.index-*/
+/src/weights/.minilm-*/
 .env
 .env.local
 .env.*.local
 *.tsbuildinfo
-src/api/__pycache__/main.cpython-313.pyc
