@@ -76,7 +76,7 @@ This checkout includes processed CSVs under `data/processed/`, including the thr
     └── dataset_summary.txt
 ```
 
-For `deploy.sh`, the data root is an explicit `DATA_ROOT` if set, otherwise the repository's `data/` when `data/processed/` exists, otherwise `/home/data`. Running the API or data scripts directly still defaults to `/home/data`. Search uses `processed/cve_clean.csv`, `processed/cwe_clean.csv`, and `processed/cve_cwe_top50.csv`. The official train/test split is for evaluation, and the v1 files are historical references.
+Both deployment scripts honor `DATA_ROOT` when set. Otherwise, they use the repository's `data/` if `data/processed/` exists and fall back to `/home/data`. Running the API or data scripts directly defaults to `/home/data`. Search uses `processed/cve_clean.csv`, `processed/cwe_clean.csv`, and `processed/cve_cwe_top50.csv`. The official train/test split is for evaluation, and the v1 files are historical references.
 
 ## Environment setup
 
@@ -101,29 +101,30 @@ The defaults work when Vite and FastAPI can reach each other on loopback. Copy `
 
 ## Build and start both
 
-From the repository root, with Python 3.13 and Node.js/npm available, run:
+From the repository root, with Python 3.13 and Node.js/npm available, choose one launcher:
 
-```bash
-bash deploy.sh
-```
+- **CPU VM, Linux/WSL without CUDA, or macOS:** Run `bash deploy_cpu.sh`. On Linux and WSL, it installs PyTorch from the CPU wheel index if PyTorch is missing. On macOS, it uses the normal Python package index.
+- **Linux/WSL with a CUDA-ready NVIDIA GPU:** Run `bash deploy_nvdia.sh` (the filename is spelled `nvdia`). It installs from `requirements.txt` using pip's normal package index. It leaves driver setup and CUDA compatibility to the host environment.
 
-The launcher checks the three required CSVs in the bundled `data/processed/` before installing dependencies. On the VM, run `DATA_ROOT=/home/data bash deploy.sh` to use the VM's data and existing MiniLM embeddings.
+Both launchers reuse an existing PyTorch installation. If switching between CPU and CUDA builds, use a fresh virtual environment and point `BACKEND_PYTHON` to its Python executable. MiniLM selects CUDA when available, then Apple MPS when available, then CPU.
+
+The launchers check the three required search CSVs before installing dependencies. On a CPU VM, run `DATA_ROOT=/home/data bash deploy_cpu.sh` to use the VM's data and existing MiniLM embeddings.
 
 On the first MiniLM search, the backend loads the pretrained encoder from its existing model cache or downloads it, then saves a reusable bundle with weights, tokenizer, and configuration under `src/weights/all-MiniLM-L6-v2/`. Later starts load that directory directly without contacting the model hub. Copy the whole directory to the same place in another checkout to reuse it. If you saved a bundle using the previous path, you can copy it from `$DATA_ROOT/models/minilm/all-MiniLM-L6-v2/`. The backend stores generated CWE vectors separately under `$DATA_ROOT/embeddings/minilm/`.
 
 TF-IDF and BM25 save their fitted search indexes to `src/weights/tfidf.json` and `src/weights/bm25.json` on first use. Later starts reuse those files when the ordered CWE corpus and index library version match. The processed CSVs are still required to load the candidate definitions and resolve CVE IDs.
 
-The script creates `.venv` if needed and uses pip to install any missing backend libraries. It installs the locked frontend dependencies, builds the React app, and starts Uvicorn. The first setup may take a while because PyTorch is a large download. Python, Node.js, and npm are system prerequisites. On Debian or Ubuntu, Python may also need the `python3-venv` package.
+Both scripts create `.venv` if needed, install the backend and locked frontend dependencies, build the React app, and start Uvicorn. The CPU launcher skips dependency installation and the frontend build when their inputs are unchanged. Use `DEPLOY_FORCE=1 bash deploy_cpu.sh` to rerun setup and rebuild. The first setup may take a while because PyTorch is a large download. On Debian or Ubuntu, Python may also need the `python3-venv` package.
 
 On Windows, run the script inside WSL. In VS Code, open the project in a WSL window and use its integrated terminal. Install or activate Node.js and npm inside that WSL distribution, then confirm both with `node --version` and `npm --version` in the same terminal. If the terminal connects to the Debian VM over SSH, check both commands on the VM.
 
 One server serves the UI at `http://127.0.0.1:8000/` and FastAPI under `/api`, including `/api/health` and `/api/docs`. Keep the terminal open and press Ctrl+C to stop both.
 
-From your laptop, run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host` and open `http://127.0.0.1:8000/` in your browser. If port 8000 is in use on the VM, start with `PORT=8080 bash deploy.sh` and change the remote port in the tunnel to 8080. Set `BACKEND_PYTHON` to the Python executable if your virtual environment lives outside `.venv`.
+From your laptop, run `ssh -N -L 8000:127.0.0.1:8000 user@your-vm-host` and open `http://127.0.0.1:8000/` in your browser. If port 8000 is in use on the VM, start with `PORT=8080 bash deploy_cpu.sh` and change the remote port in the tunnel to 8080. Set `BACKEND_PYTHON` to the Python executable if your virtual environment lives outside `.venv`.
 
 ## Keep the app running on the VM
 
-After building the frontend and installing dependencies with `deploy.sh`, stop any foreground copy with Ctrl+C. On the Debian VM, run this from the project directory as your regular user:
+After building the frontend and installing dependencies with the appropriate launcher, stop any foreground copy with Ctrl+C. On the Debian VM, run this from the project directory as your regular user:
 
 ```bash
 bash install-service.sh
@@ -186,7 +187,7 @@ For a demo using the VM dataset, search for `CVE-2023-0015` and check that the a
 
 ## API examples
 
-With the combined app running through `deploy.sh` or `cve-cwe.service`, send requests to `/api/search`. If you start FastAPI by itself with `uvicorn src.api.main:app`, use `/search`.
+With the combined app running through either deployment script or `cve-cwe.service`, send requests to `/api/search`. If you start FastAPI by itself with `uvicorn src.api.main:app`, use `/search`.
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/search \
