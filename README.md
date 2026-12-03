@@ -224,9 +224,27 @@ Full test reference (15,543 queries):
 
 TF-IDF currently performs best. Higher full-test scores illustrate the effect of label leakage. Existing results remain under `/home/data/results/`; they are not recomputed during frontend setup.
 
+### Reproduce the evaluation from a fresh clone
+
+Use Python 3.13 with `venv` and `pip`. This is a Python-only workflow. The checkout includes the test split, the CWE definitions, the Top-50 candidate list, and the pretrained MiniLM bundle. The first setup needs internet access to install Python packages.
+
+```bash
+git clone https://github.com/febycloud/cs410_project.git
+cd cs410_project
+python3 --version  # Confirm this is Python 3.13
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+DATA_ROOT="$PWD/data" python -m src.evaluation.evaluate_baselines
+```
+
+Run the commands from the repository root under Bash on macOS, Linux, or WSL. The evaluator reads `data/processed/test.csv`, `cwe_clean.csv`, and `cve_cwe_top50.csv` from the bundled `data/processed/` directory. It runs TF-IDF, BM25, and MiniLM on the same **15,543** test queries and reports both the full set (`all`) and the **13,915** rows with `leak_flag == 0` (`clean`). Use the `clean` rows for the primary comparison. MiniLM loads the bundled weights and may take several minutes on CPU.
+
+Start with `data/results/model_comparison.csv`. The evaluator also saves a metrics CSV and a predictions CSV for each model in `data/results/`. These files are regenerated when you rerun the evaluation.
+
 ## Data pipeline reference
 
-The following commands regenerate data; they are unnecessary for running the WebApp against existing VM artifacts. Do not rerun the established split during frontend setup.
+Use these commands when rebuilding the datasets from the raw files on the VM. To evaluate the bundled split, follow the fresh-clone instructions above.
 
 ```bash
 python -m src.data.process_cwe
@@ -235,8 +253,6 @@ python -m src.data.build_dataset
 python -m src.data.validate_step2
 # Only when intentionally regenerating the official grouped split:
 python -m src.data.split_dataset
-# Only for an intentional new evaluation:
-python -m src.evaluation.evaluate_baselines
 ```
 
 Further details: [data cleaning](docs/data_cleaning.md), [leakage analysis](docs/data_leakage_findings.md), [model documentation](docs/model_training.md), and [historical migration notes](docs/v2_changes.md).
