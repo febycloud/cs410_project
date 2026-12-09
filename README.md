@@ -398,22 +398,3 @@ python -m src.data.validate_step2
 # Only when intentionally regenerating the official grouped split:
 python -m src.data.split_dataset
 ```
-
-## Current progress and remaining delivery work
-
-As of December 1, 2026, the app is deployed on a Debian VM at Vultr. Caddy forwards public HTTP requests to the app, and `cve-cwe.service` starts it at boot. The live URL is in the course submission materials.
-
-Completed work:
-
-- Dataset preparation and leakage controls.
-- Evaluation of TF-IDF, BM25 and MiniLM.
-- The Material UI search interface.
-- Local checks of the frontend build, the API contract, and ranked results from all three retrievers for `CVE-2023-0015`.
-- MiniLM loading the saved model with Hugging Face in offline mode.
-- The public homepage and `/api/health` both returning HTTP 200 from outside the VM.
-
-Final delivery checklist:
-
-- Open the public link after disconnecting SSH. In the browser, run a CVE ID search and a description search, and try all three models.
-- Submit the public URL and the repository link, along with any required presentation or demo materials.
-- Keep the VM, Caddy and `cve-cwe.service` running throughout the grading period.
