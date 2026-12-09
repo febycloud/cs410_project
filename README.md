@@ -21,7 +21,7 @@ Run one of these from the repository root:
 | Machine | Command |
 |---|---|
 | CPU VM, Linux/WSL without CUDA, or macOS | `bash deploy_cpu.sh` |
-| Linux/WSL with a CUDA-ready NVIDIA GPU | `bash deploy_nvdia.sh` (the filename is spelled `nvdia`) |
+| Linux/WSL with a CUDA-ready NVIDIA GPU | `bash deploy_nvidia.sh` |
 
 - **`deploy_cpu.sh`**: If PyTorch is missing, it installs the CPU build from the CPU wheel index on Linux and WSL. On macOS, it uses the normal Python package index.
 - **`deploy_nvdia.sh`**: It installs from `requirements.txt` using pip's normal package index. Driver setup and CUDA compatibility are left to the host.
