@@ -24,7 +24,7 @@ Run one of these from the repository root:
 | Linux/WSL with a CUDA-ready NVIDIA GPU | `bash deploy_nvidia.sh` |
 
 - **`deploy_cpu.sh`**: If PyTorch is missing, it installs the CPU build from the CPU wheel index on Linux and WSL. On macOS, it uses the normal Python package index.
-- **`deploy_nvdia.sh`**: It installs from `requirements.txt` using pip's normal package index. Driver setup and CUDA compatibility are left to the host.
+- **`deploy_nvidia.sh`**: It installs from `requirements.txt` using pip's normal package index. Driver setup and CUDA compatibility are left to the host.
 
 Each script does the following:
 
@@ -62,13 +62,7 @@ Keep the terminal open. Press Ctrl+C to stop the app.
 
 **On Windows:** run the launcher inside WSL. In VS Code, open the project in a WSL window and use its integrated terminal. Install or activate Node.js and npm inside that WSL distribution, then check both with `node --version` and `npm --version`. If the terminal is connected to the Debian VM over SSH, run those checks on the VM.
 
-### Try it
-
-1. Search for `CVE-2023-0015` and check that the app shows the resolved description.
-2. Enter a plain-language description, such as `Unsanitized user input is inserted into a SQL query.`
-3. Switch between TF-IDF, BM25 and MiniLM, and between Top 1, 3 and 5.
-
-This checks the search flow and the format of the ranked results. Model quality across the test set is measured in [Verified evaluation results](#verified-evaluation-results).
+To check that everything works, search for `CVE-2023-0015` and then a plain-language description. See [How to use the website](#how-to-use-the-website) for a full walkthrough.
 
 ### Keep the app running on the VM
 
@@ -98,6 +92,84 @@ sudo journalctl -u cve-cwe -n 50 --no-pager
 - **MiniLM:** On the first MiniLM search, the backend loads the pretrained encoder from the existing model cache or downloads it. It then saves a reusable bundle with the weights, tokenizer and configuration under `src/weights/all-MiniLM-L6-v2/`. Later starts load that folder directly, without contacting the model hub. To reuse the bundle in another checkout, copy the whole folder to the same place. A bundle saved under the old path can be copied from `$DATA_ROOT/models/minilm/all-MiniLM-L6-v2/`. The generated CWE vectors are stored separately under `$DATA_ROOT/embeddings/minilm/`.
 - **TF-IDF and BM25:** On first use, the fitted search indexes are saved to `src/weights/tfidf.json` and `src/weights/bm25.json`. Later starts reuse them when the ordered CWE corpus and the index library version still match. The processed CSVs are still needed to load the candidate definitions and resolve CVE IDs.
 - **Device selection:** MiniLM uses CUDA when available, then Apple MPS, then the CPU.
+
+## How to use the website
+
+Open the public link from the course submission materials, or `http://127.0.0.1:8000/` if you are running the app yourself.
+
+### The search page
+
+![CVE to CWE Search page before a search](initialUI.png)
+
+The page has four controls:
+
+| Control | What it does |
+|---|---|
+| **CVE ID or vulnerability description** | The text box for your query. Type a CVE ID or describe a vulnerability in your own words. |
+| **Retrieval model** | The ranking method: TF-IDF (default), BM25 or MiniLM. |
+| **Results** | How many CWE categories to show: Top 1, Top 3 or Top 5 (default). |
+| **SEARCH** | Runs the search. |
+
+### Run a search
+
+1. Type a query in the text box. You can use either kind of input:
+   - **A CVE ID**, such as `CVE-2023-0015`. The app looks it up in the local NVD dataset, which covers CVEs published from 2023 to 2025. It does not contact the online NVD service, so CVEs outside the dataset are not found.
+   - **A vulnerability description** in plain English, such as `An attacker can inject JavaScript into the comment field, and the script runs in other users' browsers.`
+2. Choose a **Retrieval model**. If you are not sure, keep TF-IDF, which scored best in our evaluation.
+3. Choose how many results you want under **Results**.
+4. Click **SEARCH**.
+
+The first search with each model can take longer, because the model loads on first use. Later searches are faster.
+
+### Read the results
+
+![Search results for a cross-site scripting description](searchedUI.png)
+
+The results appear below the search box under **Ranked CWE categories**:
+
+- **Model and Top-K label**: shown at the top right (for example, `TF-IDF · Top 5`), so you can see which settings produced this list.
+- **Query card**: for a description, it shows **Submitted description** with your text. For a CVE ID, it shows that CVE's description from the dataset, which is the text the models actually searched with.
+- **Result cards**: one per CWE category, ordered from most to least relevant. Each card shows:
+  - **Rank**: the position in the list. Rank 1 is the model's best match.
+  - **CWE ID**: for example `CWE-79`, shown as a link.
+  - **CWE name**: the official name of the weakness, for example *Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')*.
+  - **Score**: the model's relevance score. Higher means a closer match.
+
+### Understand the scores
+
+- Scores are raw relevance scores, not probabilities or confidence percentages. A score of 0.0745 does not mean 7.45% likely.
+- Scores are only meaningful within one model's results. As the note under the results says, relevance scores are specific to the selected model. Do not compare a TF-IDF score with a BM25 or MiniLM score.
+- The best answer is not always at rank 1. In the screenshot above, the description is a textbook cross-site scripting case, but TF-IDF puts CWE-79 (Cross-site Scripting) at rank 5. TF-IDF and BM25 match words, so a description with general words like "attacker" and "user" can match other CWE definitions closely. Look at the whole list, and try the other models to compare.
+
+### Choose a model
+
+| Model | How it ranks | When to use it |
+|---|---|---|
+| **TF-IDF** | Matches important words between your query and each CWE definition. | The default. It scored best overall in our evaluation. |
+| **BM25** | Matches words too, with a different weighting for term frequency and text length. | To compare against TF-IDF on the same query. |
+| **MiniLM** | Compares meaning using a pretrained sentence-embedding model. | When your wording differs from the official CWE wording. |
+
+All three models search the same 50 most common CWE categories. A weakness outside those 50 cannot appear in the results.
+
+### Example queries
+
+| Query | Kind |
+|---|---|
+| `CVE-2023-0015` | CVE ID |
+| `Unsanitized user input is inserted into a SQL query.` | Description |
+| `An attacker can inject JavaScript into the comment field, and the script runs in other users' browsers.` | Description |
+| `A request with ../ in the file parameter can read files outside the web root.` | Description |
+| `Copying a long string into a fixed-size stack buffer overwrites the return address.` | Description |
+
+### If something goes wrong
+
+| What you see or did | What it means |
+|---|---|
+| A message after searching for a CVE ID | The CVE is not in the local 2023–2025 dataset, or the ID is badly formatted. Check it (for example `CVE-2023-0015`), or paste the CVE's description instead. |
+| A message after clicking SEARCH with an empty box | Type a CVE ID or a description first. |
+| A message that a model or data is unavailable | The server could not load the model or the data files. Try again shortly, or try another model. |
+| The first search is slow | The model is loading for the first time. Wait for it to finish. |
+| The results look wrong | That is a limit of the model, not an error in the app. Try rephrasing, adding detail or switching models. |
 
 ## Features and architecture
 
@@ -134,9 +206,11 @@ src/
   evaluation/           Metrics and three-model evaluation
 data/processed/         Bundled processed CSVs
 deploy_cpu.sh           Launcher for CPU, Linux/WSL without CUDA, and macOS
-deploy_nvdia.sh         Launcher for Linux/WSL with an NVIDIA GPU
+deploy_nvidia.sh        Launcher for Linux/WSL with an NVIDIA GPU
 install-service.sh      systemd service installer for the Debian VM
 requirements.txt        Backend Python dependencies
+initialUI.png           Screenshot of the search page
+searchedUI.png          Screenshot of a search with ranked results
 ```
 
 ## Dataset and leakage policy
