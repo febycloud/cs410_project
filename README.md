@@ -1,6 +1,6 @@
 # Finding CWE Categories from CVE Reports
 
-UIUC CS410 · Fall 2026 · Target completion: **December 1, 2026**
+UIUC CS410 · Fall 2026 · Fei Yun, Yiyang Huang
 
 This is a retrieval tool for students, developers and security researchers. It shows how vulnerability reports relate to Common Weakness Enumeration (CWE) categories. Enter a CVE ID that is in the local dataset, or describe a vulnerability in plain language. The tool returns ranked CWE IDs with their names, positions and relevance scores.
 
