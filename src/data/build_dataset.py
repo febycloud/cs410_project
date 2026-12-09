@@ -146,7 +146,7 @@ def check_columns(df, required, name):
 class Summary:
     """
     Collects every summary line so it is printed to the terminal AND saved
-    to dataset_summary.txt ("统计结果已经打印并记录").
+    to dataset_summary.txt ("Result has been recorded").
     """
 
     def __init__(self):

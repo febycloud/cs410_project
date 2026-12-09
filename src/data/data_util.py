@@ -1,4 +1,4 @@
-#通用的function可以写在这里被其他python引用
+#general data utility can be used for all operations
 from pathlib import Path
 import os
 import pandas as pd
